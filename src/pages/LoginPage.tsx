@@ -1,0 +1,130 @@
+import React, { useState } from 'react';
+import { CalendarDays, Lock, Mail, LogIn, UserPlus, AlertCircle } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+
+export const LoginPage: React.FC = () => {
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      if (mode === 'login') {
+        await login(email.trim(), password);
+      } else {
+        await register(email.trim(), password);
+      }
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        setError('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+      } else if (code === 'auth/email-already-in-use') {
+        setError('อีเมลนี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบ');
+      } else if (code === 'auth/weak-password') {
+        setError('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');
+      } else if (code === 'auth/configuration-not-found' || code === 'auth/operation-not-allowed') {
+        setError('กรุณาเปิดใช้งาน Firebase Authentication (Email/Password) ใน Firebase Console ก่อน');
+      } else {
+        setError(`ไม่สามารถดำเนินการได้ (${code || 'unknown error'})`);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-900 via-indigo-900 to-slate-900 p-4">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
+        <div className="bg-blue-700 text-white p-6 text-center">
+          <div className="w-14 h-14 mx-auto mb-3 rounded-xl bg-white/15 flex items-center justify-center">
+            <CalendarDays className="w-8 h-8 text-white" />
+          </div>
+          <h1 className="text-2xl font-bold">ระบบจัดตารางสอนอัตโนมัติ</h1>
+          <p className="text-blue-100 text-sm mt-1">
+            วิทยาลัยเทคนิคระยอง • แผนกวิชาเทคโนโลยีสารสนเทศฯ
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div className="flex rounded-lg bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => { setMode('login'); setError(''); }}
+              className={`flex-1 py-2 text-sm font-medium rounded-md transition ${
+                mode === 'login' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              เข้าสู่ระบบ
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode('register'); setError(''); }}
+              className={`flex-1 py-2 text-sm font-medium rounded-md transition ${
+                mode === 'register' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              สมัครผู้ใช้งานใหม่
+            </button>
+          </div>
+
+          {error && (
+            <div className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">อีเมล</label>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@rayongtech.ac.th"
+                className="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1">รหัสผ่าน</label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="อย่างน้อย 6 ตัวอักษร"
+                className="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-2.5 px-4 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-semibold rounded-lg flex items-center justify-center gap-2 transition shadow-sm"
+          >
+            {mode === 'login' ? <LogIn className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
+            {submitting
+              ? 'กำลังดำเนินการ...'
+              : mode === 'login'
+              ? 'เข้าสู่ระบบ'
+              : 'สร้างบัญชีและเข้าสู่ระบบ'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
