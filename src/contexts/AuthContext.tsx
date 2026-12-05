@@ -1,28 +1,14 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import {
-  User,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signOut,
-} from 'firebase/auth';
-import { auth } from '../firebase/config';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { db } from '../firebase/config';
 
-const USERNAME_DOMAIN = '@learntable.local';
-
-export function toAuthEmail(username: string): string {
-  const clean = username.trim().toLowerCase();
-  if (clean.includes('@')) return clean;
-  return `${clean}${USERNAME_DOMAIN}`;
-}
-
-export function displayUsername(email: string | null | undefined): string {
-  if (!email) return '';
-  return email.endsWith(USERNAME_DOMAIN) ? email.slice(0, -USERNAME_DOMAIN.length) : email;
+export interface AppUser {
+  username: string;
+  role: 'admin' | 'user';
 }
 
 interface AuthContextValue {
-  user: User | null;
+  user: AppUser | null;
   username: string;
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
@@ -30,36 +16,98 @@ interface AuthContextValue {
   logout: () => Promise<void>;
 }
 
+const STORAGE_KEY = 'learn_table_session_user';
+const USERS_COLLECTION = 'appUsers';
+
+async function hashPassword(password: string): Promise<string> {
+  const data = new TextEncoder().encode(`learn-table:${password}`);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as AppUser;
+        if (parsed?.username) setUser(parsed);
+      }
+    } catch {
+      localStorage.removeItem(STORAGE_KEY);
+    } finally {
       setLoading(false);
-    });
-    return unsub;
+    }
   }, []);
 
-  const login = async (username: string, password: string) => {
-    await signInWithEmailAndPassword(auth, toAuthEmail(username), password);
+  const persistSession = (sessionUser: AppUser) => {
+    setUser(sessionUser);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessionUser));
   };
 
-  const register = async (username: string, password: string) => {
-    await createUserWithEmailAndPassword(auth, toAuthEmail(username), password);
+  const login = async (rawUsername: string, password: string) => {
+    const clean = rawUsername.trim().toLowerCase();
+    const ref = doc(db, USERS_COLLECTION, clean);
+    const snap = await getDoc(ref);
+    const pwHash = await hashPassword(password);
+
+    if (!snap.exists()) {
+      // สร้างบัญชีผู้ดูแลเริ่มต้นอัตโนมัติ (admin / admin1234) หากยังไม่มีในฐานข้อมูล
+      if (clean === 'admin' && password === 'admin1234') {
+        await setDoc(ref, {
+          username: 'admin',
+          passwordHash: pwHash,
+          role: 'admin',
+          createdAt: new Date().toISOString(),
+        });
+        persistSession({ username: 'admin', role: 'admin' });
+        return;
+      }
+      throw new Error('INVALID_CREDENTIALS');
+    }
+
+    const data = snap.data() as { username: string; passwordHash: string; role?: 'admin' | 'user' };
+    if (data.passwordHash !== pwHash) {
+      throw new Error('INVALID_CREDENTIALS');
+    }
+
+    persistSession({ username: data.username, role: data.role || 'user' });
+  };
+
+  const register = async (rawUsername: string, password: string) => {
+    const clean = rawUsername.trim().toLowerCase();
+    const ref = doc(db, USERS_COLLECTION, clean);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      throw new Error('USERNAME_EXISTS');
+    }
+    const pwHash = await hashPassword(password);
+    const role: 'admin' | 'user' = clean === 'admin' ? 'admin' : 'user';
+    await setDoc(ref, {
+      username: clean,
+      passwordHash: pwHash,
+      role,
+      createdAt: new Date().toISOString(),
+    });
+    persistSession({ username: clean, role });
   };
 
   const logout = async () => {
-    await signOut(auth);
+    setUser(null);
+    localStorage.removeItem(STORAGE_KEY);
   };
 
-  const username = displayUsername(user?.email);
-
   return (
-    <AuthContext.Provider value={{ user, username, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, username: user?.username || '', loading, login, register, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

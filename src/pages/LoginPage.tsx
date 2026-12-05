@@ -14,8 +14,8 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
     const cleanUser = username.trim();
-    if (!/^[a-zA-Z0-9._@-]{3,40}$/.test(cleanUser)) {
-      setError('ชื่อผู้ใช้ต้องยาว 3–40 ตัวอักษร และใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข . _ -');
+    if (!/^[a-zA-Z0-9._-]{3,30}$/.test(cleanUser)) {
+      setError('ชื่อผู้ใช้ต้องยาว 3–30 ตัวอักษร และใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข . _ -');
       return;
     }
     setSubmitting(true);
@@ -26,17 +26,13 @@ export const LoginPage: React.FC = () => {
         await register(cleanUser, password);
       }
     } catch (err: unknown) {
-      const code = (err as { code?: string })?.code || '';
-      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      const msg = (err as Error)?.message || '';
+      if (msg === 'INVALID_CREDENTIALS') {
         setError('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
-      } else if (code === 'auth/email-already-in-use') {
+      } else if (msg === 'USERNAME_EXISTS') {
         setError('ชื่อผู้ใช้นี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบ');
-      } else if (code === 'auth/weak-password') {
-        setError('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');
-      } else if (code === 'auth/configuration-not-found' || code === 'auth/operation-not-allowed') {
-        setError('กรุณาเปิดใช้งาน Firebase Authentication (Email/Password) ใน Firebase Console ก่อน');
       } else {
-        setError(`ไม่สามารถดำเนินการได้ (${code || 'unknown error'})`);
+        setError(`ไม่สามารถเชื่อมต่อฐานข้อมูลได้ (${msg || 'ตรวจสอบ Firestore Rules'})`);
       }
     } finally {
       setSubmitting(false);
@@ -86,7 +82,9 @@ export const LoginPage: React.FC = () => {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">ชื่อผู้ใช้ (Username)</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              ชื่อผู้ใช้ (Username)
+            </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -108,10 +106,10 @@ export const LoginPage: React.FC = () => {
               <input
                 type="password"
                 required
-                minLength={6}
+                minLength={4}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="อย่างน้อย 6 ตัวอักษร"
+                placeholder="กรอกรหัสผ่าน"
                 className="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
               />
             </div>
@@ -129,6 +127,13 @@ export const LoginPage: React.FC = () => {
               ? 'เข้าสู่ระบบ'
               : 'สร้างบัญชีและเข้าสู่ระบบ'}
           </button>
+
+          {mode === 'login' && (
+            <p className="text-xs text-center text-slate-500 pt-1">
+              บัญชีเริ่มต้นสำหรับทดสอบ: <code className="px-1.5 py-0.5 bg-slate-100 rounded font-mono">admin</code> /{' '}
+              <code className="px-1.5 py-0.5 bg-slate-100 rounded font-mono">admin1234</code>
+            </p>
+          )}
         </form>
       </div>
     </div>
