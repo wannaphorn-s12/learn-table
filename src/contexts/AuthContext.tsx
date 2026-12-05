@@ -8,11 +8,25 @@ import {
 } from 'firebase/auth';
 import { auth } from '../firebase/config';
 
+const USERNAME_DOMAIN = '@learntable.local';
+
+export function toAuthEmail(username: string): string {
+  const clean = username.trim().toLowerCase();
+  if (clean.includes('@')) return clean;
+  return `${clean}${USERNAME_DOMAIN}`;
+}
+
+export function displayUsername(email: string | null | undefined): string {
+  if (!email) return '';
+  return email.endsWith(USERNAME_DOMAIN) ? email.slice(0, -USERNAME_DOMAIN.length) : email;
+}
+
 interface AuthContextValue {
   user: User | null;
+  username: string;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -30,20 +44,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return unsub;
   }, []);
 
-  const login = async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email, password);
+  const login = async (username: string, password: string) => {
+    await signInWithEmailAndPassword(auth, toAuthEmail(username), password);
   };
 
-  const register = async (email: string, password: string) => {
-    await createUserWithEmailAndPassword(auth, email, password);
+  const register = async (username: string, password: string) => {
+    await createUserWithEmailAndPassword(auth, toAuthEmail(username), password);
   };
 
   const logout = async () => {
     await signOut(auth);
   };
 
+  const username = displayUsername(user?.email);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, username, loading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

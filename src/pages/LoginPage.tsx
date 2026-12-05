@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { CalendarDays, Lock, Mail, LogIn, UserPlus, AlertCircle } from 'lucide-react';
+import { CalendarDays, Lock, User, LogIn, UserPlus, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export const LoginPage: React.FC = () => {
   const { login, register } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -13,19 +13,24 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    const cleanUser = username.trim();
+    if (!/^[a-zA-Z0-9._@-]{3,40}$/.test(cleanUser)) {
+      setError('ชื่อผู้ใช้ต้องยาว 3–40 ตัวอักษร และใช้ได้เฉพาะภาษาอังกฤษ ตัวเลข . _ -');
+      return;
+    }
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        await login(email.trim(), password);
+        await login(cleanUser, password);
       } else {
-        await register(email.trim(), password);
+        await register(cleanUser, password);
       }
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
-        setError('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+        setError('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
       } else if (code === 'auth/email-already-in-use') {
-        setError('อีเมลนี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบ');
+        setError('ชื่อผู้ใช้นี้ถูกใช้งานแล้ว กรุณาเข้าสู่ระบบ');
       } else if (code === 'auth/weak-password') {
         setError('รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร');
       } else if (code === 'auth/configuration-not-found' || code === 'auth/operation-not-allowed') {
@@ -81,15 +86,16 @@ export const LoginPage: React.FC = () => {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">อีเมล</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">ชื่อผู้ใช้ (Username)</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
-                type="email"
+                type="text"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@rayongtech.ac.th"
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="เช่น admin หรือ 901001"
                 className="w-full pl-9 pr-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
               />
             </div>

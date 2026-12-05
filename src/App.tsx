@@ -31,7 +31,7 @@ import {
 type NavTab = 'dashboard' | 'master' | 'assignments' | 'constraints' | 'timetable';
 
 export function App() {
-  const { user, loading, logout } = useAuth();
+  const { user, username, loading, logout } = useAuth();
   const [tab, setTab] = useState<NavTab>('dashboard');
   const [dbError, setDbError] = useState('');
 
@@ -169,7 +169,7 @@ export function App() {
               </select>
             )}
             <span className="hidden lg:inline text-xs text-slate-500 max-w-[140px] truncate">
-              {user.email}
+              {username}
             </span>
             <button
               onClick={() => logout()}
